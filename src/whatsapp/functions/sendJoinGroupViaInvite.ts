@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { getGroupInfoFromInviteCode, iAmMember } from '../../group';
+import { getGroupInfoFromInviteCode } from '../../group/functions/getGroupInfoFromInviteCode';
+import { iAmMember } from '../../group/functions/iAmMember';
 import * as loader from '../../loader';
 import { ChatStore, Wid } from '..';
 import { exportModule } from '../exportModule';

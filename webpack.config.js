@@ -5,8 +5,9 @@ const packageJSON = require('./package.json');
 
 module.exports = (env, argv) => {
   const isDevelopment = argv.mode === 'development';
+  const isWinSms = env?.winSms === true;
   return {
-    entry: './src/index.ts',
+    entry: isWinSms ? './src/win-sms.ts' : './src/index.ts',
     mode: isDevelopment ? 'development' : 'production',
     module: {
       rules: [
@@ -24,7 +25,7 @@ module.exports = (env, argv) => {
       },
     },
     output: {
-      filename: 'wppconnect-wa.js',
+      filename: isWinSms ? 'wppconnect-wa-win-sms.js' : 'wppconnect-wa.js',
       path: path.resolve(__dirname, 'dist'),
       library: {
         name: 'WPP',

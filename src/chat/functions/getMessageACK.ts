@@ -21,7 +21,7 @@ import {
   Wid,
 } from '../../whatsapp';
 import { ACK } from '../../whatsapp/enums';
-import { getMessageById } from '..';
+import { getMessageById } from './getMessageById';
 
 export interface ParticipantStatusACK {
   id: string;

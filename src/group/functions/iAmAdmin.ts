@@ -15,7 +15,7 @@
  */
 
 import { Wid } from '../../whatsapp';
-import { ensureGroup } from './';
+import { ensureGroup } from './ensureGroup';
 
 export async function iAmAdmin(groupId: string | Wid) {
   const groupChat = await ensureGroup(groupId);

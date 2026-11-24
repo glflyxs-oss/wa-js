@@ -145,7 +145,7 @@ test('patches keys before an injected new-message listener delivers its first mi
       ChatStore: { get: () => undefined },
     },
     '../../whatsapp/functions': {},
-    '../functions/': {},
+    '../functions/getQuotedMsgKey': {},
   });
   f.events.emit('loader.injected');
   f.flushTimers();

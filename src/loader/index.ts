@@ -542,8 +542,7 @@ function tokenize(id: string): string[] {
     .filter(Boolean);
 }
 
-function buildTokenIndex(): Map<string, string[]> {
-  const ids = Object.keys(moduleRequire.m);
+function buildTokenIndex(ids: string[]): Map<string, string[]> {
   if (tokenIndex && ids.length === tokenIndexKey) {
     return tokenIndex;
   }
@@ -567,12 +566,11 @@ function buildTokenIndex(): Map<string, string[]> {
  * Return module IDs that look like good candidates for a hint string.
  * The hint may be a token (e.g. "MsgCollection") or a regex.
  */
-function candidatesForHint(hint: string | RegExp): string[] {
-  const ids = Object.keys(moduleRequire.m);
+function candidatesForHint(hint: string | RegExp, ids: string[]): string[] {
   if (hint instanceof RegExp) {
     return ids.filter((id) => hint.test(id));
   }
-  const index = buildTokenIndex();
+  const index = buildTokenIndex(ids);
   const tokens = tokenize(hint);
   if (!tokens.length) return [];
   // Intersect buckets for all tokens
@@ -612,25 +610,22 @@ export function searchId(
   if (cached) {
     return cached;
   }
-  if (cached === null) {
-    if (
-      searchIdMissModuleCount.get(condition) ===
-        Object.keys(moduleRequire.m).length &&
-      (loaderType !== 'meta' ||
-        Date.now() - (searchIdMissTime.get(condition) ?? 0) < SEARCH_MISS_TTL)
-    ) {
-      return null;
-    }
-    // New IDs or expired miss: exports may now be ready, so re-scan.
+  const allIds = Object.keys(moduleRequire.m);
+  if (
+    cached === null &&
+    searchIdMissModuleCount.get(condition) === allIds.length &&
+    (loaderType !== 'meta' ||
+      Date.now() - (searchIdMissTime.get(condition) ?? 0) < SEARCH_MISS_TTL)
+  ) {
+    return null;
   }
 
-  const allIds = Object.keys(moduleRequire.m);
   const orderedAll = reverse ? allIds.slice().reverse() : allIds;
 
   // Build the iteration order: hinted candidates first, then everything else.
   let ids: string[];
   if (hint) {
-    const hinted = candidatesForHint(hint);
+    const hinted = candidatesForHint(hint, allIds);
     if (hinted.length) {
       const seen = new Set(hinted);
       ids = reverse
@@ -665,18 +660,19 @@ export function searchId(
         continue;
       }
 
-      // For Meta loader, check on the already-resolved module to avoid
-      // resolving twice.
+      if (!condition(module, moduleId)) {
+        continue;
+      }
+
+      // Only inspect React exports when the module matches the search.
       if (loaderType !== 'webpack' && isReactResolvedCached(moduleId, module)) {
         continue;
       }
 
-      if (condition(module, moduleId)) {
-        debug(`Module found: ${moduleId} - ${condition.toString()}`);
-        clearTimeout(timer);
-        searchIdCache.set(condition, moduleId);
-        return moduleId;
-      }
+      debug(`Module found: ${moduleId} - ${condition.toString()}`);
+      clearTimeout(timer);
+      searchIdCache.set(condition, moduleId);
+      return moduleId;
     } catch (_error) {
       continue;
     }

@@ -76,7 +76,8 @@ const loggedMisses = new Set<string>();
  *
  * @param exports The exports variable
  * @param properties A single name or a map of exported data
- * @param condition The seach condition to find the module
+ * @param condition The search condition to find the module
+ * @param canSearch Checks whether dependencies required by the condition are available
  */
 export function exportModule(
   exports: any,
@@ -85,7 +86,8 @@ export function exportModule(
     | {
         [key: string]: null | undefined | string | string[];
       },
-  condition: loader.SearchModuleCondition
+  condition: loader.SearchModuleCondition,
+  canSearch?: () => boolean
 ): void {
   if (typeof properties === 'string') {
     properties = {
@@ -102,6 +104,8 @@ export function exportModule(
       get() {
         let valueFn: any = undefined;
         let functionPath: string | undefined = undefined;
+
+        if (canSearch && !canSearch()) return undefined;
 
         const moduleId = loader.searchId(condition);
 

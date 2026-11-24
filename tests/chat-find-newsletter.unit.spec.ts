@@ -69,7 +69,10 @@ function fixture() {
     },
   };
   const assertWid = (id: any) => (typeof id === 'string' ? wid(id) : id);
-  dependencies['../'] = { chat: {} };
+  dependencies['../chat/functions/find'] = {};
+  dependencies['../chat/functions/get'] = {
+    get: (id: any) => whatsapp.ChatStore.get(id),
+  };
   dependencies['../util'] = {
     WPPError: class extends Error {
       constructor(
@@ -92,7 +95,7 @@ function fixture() {
     },
   };
   const api = load('src/chat/functions/find.ts');
-  dependencies['../'].chat.find = api.find;
+  dependencies['../chat/functions/find'].find = api.find;
   return {
     ...api,
     calls,

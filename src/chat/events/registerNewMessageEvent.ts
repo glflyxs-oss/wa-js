@@ -18,7 +18,7 @@ import { internalEv } from '../../eventEmitter';
 import * as loader from '../../loader';
 import { ChatStore, MsgModel, MsgStore } from '../../whatsapp';
 import { getQuotedMsgObj } from '../../whatsapp/functions';
-import { getQuotedMsgKey } from '../functions/';
+import { getQuotedMsgKey } from '../functions/getQuotedMsgKey';
 
 loader.onInjected(() => register());
 

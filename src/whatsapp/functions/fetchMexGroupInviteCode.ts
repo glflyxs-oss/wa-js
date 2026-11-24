@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { iAmAdmin } from '../../group';
+import { iAmAdmin } from '../../group/functions/iAmAdmin';
 import { injectFallbackModule } from '../../loader';
 import { Wid } from '..';
 import { exportModule } from '../exportModule';

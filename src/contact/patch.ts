@@ -14,12 +14,25 @@
  * limitations under the License.
  */
 
+import { internalEv } from '../eventEmitter';
 import * as loader from '../loader';
 import { ContactModel, functions } from '../whatsapp';
 
+let patched = false;
+
 loader.onInjected(applyPatch);
+internalEv.once('conn.main_loaded', () => {
+  if (!patched) setTimeout(applyPatch, 0);
+});
 
 function applyPatch() {
+  if (patched) return;
+
+  // The logged-out page may not have the contact model. Check it before
+  // resolving the contact helpers, many of which are lazy module lookups.
+  const prototype = ContactModel?.prototype;
+  if (!prototype) return;
+
   const funcs: {
     [key: string]: (...args: any[]) => any;
   } = {
@@ -66,8 +79,8 @@ function applyPatch() {
 
   for (const attr in funcs) {
     const func = funcs[attr];
-    if (typeof (ContactModel.prototype as any)[attr] === 'undefined') {
-      Object.defineProperty(ContactModel.prototype, attr, {
+    if (typeof (prototype as any)[attr] === 'undefined') {
+      Object.defineProperty(prototype, attr, {
         get: function () {
           return func(this);
         },
@@ -75,4 +88,5 @@ function applyPatch() {
       });
     }
   }
+  patched = true;
 }

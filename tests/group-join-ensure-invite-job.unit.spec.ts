@@ -31,15 +31,17 @@ function fallbackApi(hooks: {
   const context = createContext({
     exports,
     require(id: string) {
-      if (id === '../../group') {
+      if (id === '../../group/functions/getGroupInfoFromInviteCode') {
         return {
           getGroupInfoFromInviteCode: async () =>
             hooks.groupInfo || {
               id: { toString: () => '111@g.us' },
               membershipApprovalMode: false,
             },
-          iAmMember: async () => hooks.isMember || false,
         };
+      }
+      if (id === '../../group/functions/iAmMember') {
+        return { iAmMember: async () => hooks.isMember || false };
       }
       if (id === '../../loader') {
         return {

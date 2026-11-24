@@ -177,14 +177,16 @@ const storeNames = [
 
 for (const name of storeNames) {
   const collectionName = name.replace('Store', 'Collection');
+  const getCollection = () => (collections as any)[collectionName];
   exportModule(
     exports,
     {
       [name]: ['default', collectionName],
     },
-    (m) =>
-      (m.default || m[collectionName]) instanceof
-      (collections as any)[collectionName]
+    (m) => (m.default || m[collectionName]) instanceof getCollection(),
+    // A missing constructor makes every store candidate fail. Resolve it
+    // before scanning so the lazy collection search cannot run per candidate.
+    () => typeof getCollection() === 'function'
   );
 }
 
