@@ -25,10 +25,24 @@ import {
   SimpleAckData,
 } from '../../whatsapp/functions';
 
+let registered = false;
+let waitingForStore = false;
+
 loader.onFullReady(registerAckMessageEvent);
+internalEv.once('conn.main_loaded', () => {
+  if (waitingForStore) setTimeout(registerAckMessageEvent, 0);
+});
 
 function registerAckMessageEvent() {
-  MsgStore.on('change:ack', (msg: MsgModel) => {
+  if (registered) return;
+  const store = MsgStore;
+  if (!store) {
+    waitingForStore = true;
+    return;
+  }
+  waitingForStore = false;
+  registered = true;
+  store.on('change:ack', (msg: MsgModel) => {
     if (msg.ack === 1) {
       queueMicrotask(() => {
         internalEv.emit('chat.msg_ack_change', {

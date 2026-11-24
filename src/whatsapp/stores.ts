@@ -186,7 +186,8 @@ for (const name of storeNames) {
     (m) => (m.default || m[collectionName]) instanceof getCollection(),
     // A missing constructor makes every store candidate fail. Resolve it
     // before scanning so the lazy collection search cannot run per candidate.
-    () => typeof getCollection() === 'function'
+    () => typeof getCollection() === 'function',
+    name === 'MsgStore' ? /^WAWebMsgCollection$/ : undefined
   );
 }
 

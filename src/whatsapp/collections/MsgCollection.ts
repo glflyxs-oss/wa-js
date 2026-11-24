@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { isPendingLoginModule } from '../../loader';
 import { Wid } from '..';
 import { exportModule } from '../exportModule';
 import { ModelPropertiesContructor, MsgModel } from '../models';
@@ -60,5 +61,7 @@ exportModule(
   { MsgCollection: ['MsgCollectionImpl', 'MsgCollection.constructor'] },
   (m) =>
     m.MsgCollectionImpl ||
-    typeof m.MsgCollection?.processMultipleMessages === 'function'
+    typeof m.MsgCollection?.processMultipleMessages === 'function',
+  () => !isPendingLoginModule('WAWebMsgCollection'),
+  /^WAWebMsgCollection$/
 );

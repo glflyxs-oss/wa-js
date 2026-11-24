@@ -20,10 +20,19 @@ import { ChatStore, MsgModel, MsgStore } from '../../whatsapp';
 import { getQuotedMsgObj } from '../../whatsapp/functions';
 import { getQuotedMsgKey } from '../functions/getQuotedMsgKey';
 
+let registered = false;
+
 loader.onInjected(() => register());
+internalEv.once('conn.main_loaded', () => {
+  if (!registered) setTimeout(register, 0);
+});
 
 function register() {
-  MsgStore.on('add', (msg: MsgModel) => {
+  if (registered) return;
+  const store = MsgStore;
+  if (!store) return;
+  registered = true;
+  store.on('add', (msg: MsgModel) => {
     if (msg.isNewMsg) {
       queueMicrotask(async () => {
         msg = await addAttributesMsg(msg);
@@ -40,8 +49,11 @@ function register() {
     }
   });
 
-  if (typeof MsgModel.prototype.chat === 'undefined') {
-    Object.defineProperty(MsgModel.prototype, 'chat', {
+  const prototype = MsgModel?.prototype;
+  if (!prototype) return;
+
+  if (typeof prototype.chat === 'undefined') {
+    Object.defineProperty(prototype, 'chat', {
       get: function () {
         return ChatStore.get(this.id?.fromMe ? this.to : this.from);
       },
@@ -49,8 +61,8 @@ function register() {
     });
   }
 
-  if (typeof MsgModel.prototype.isGroupMsg === 'undefined') {
-    Object.defineProperty(MsgModel.prototype, 'isGroupMsg', {
+  if (typeof prototype.isGroupMsg === 'undefined') {
+    Object.defineProperty(prototype, 'isGroupMsg', {
       get: function () {
         return this?.chat?.id?.isGroup();
       },
@@ -58,8 +70,8 @@ function register() {
     });
   }
 
-  if (typeof MsgModel.prototype.quotedMsgId === 'undefined') {
-    Object.defineProperty(MsgModel.prototype, 'quotedMsgId', {
+  if (typeof prototype.quotedMsgId === 'undefined') {
+    Object.defineProperty(prototype, 'quotedMsgId', {
       get: function () {
         const quotedMsgId = getQuotedMsgKey(this);
 

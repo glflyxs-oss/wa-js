@@ -78,6 +78,7 @@ const loggedMisses = new Set<string>();
  * @param properties A single name or a map of exported data
  * @param condition The search condition to find the module
  * @param canSearch Checks whether dependencies required by the condition are available
+ * @param hint A native module name to try before the compatibility scan
  */
 export function exportModule(
   exports: any,
@@ -87,7 +88,8 @@ export function exportModule(
         [key: string]: null | undefined | string | string[];
       },
   condition: loader.SearchModuleCondition,
-  canSearch?: () => boolean
+  canSearch?: () => boolean,
+  hint?: string | RegExp
 ): void {
   if (typeof properties === 'string') {
     properties = {
@@ -107,7 +109,7 @@ export function exportModule(
 
         if (canSearch && !canSearch()) return undefined;
 
-        const moduleId = loader.searchId(condition);
+        const moduleId = loader.searchId(condition, false, hint);
 
         if (!moduleId) {
           const description = `Module ${name} was not found with ${condition.toString()}`;

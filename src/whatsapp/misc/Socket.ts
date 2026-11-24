@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { isPendingLoginModule } from '../../loader';
 import { exportModule } from '../exportModule';
 import { SocketModel } from '../models';
 
@@ -22,4 +23,10 @@ import { SocketModel } from '../models';
  */
 export declare const Socket: SocketModel;
 
-exportModule(exports, { Socket: 'Socket' }, (m) => m.Socket);
+exportModule(
+  exports,
+  { Socket: 'Socket' },
+  (m) => m.Socket,
+  () => !isPendingLoginModule('WAWebSocketModel'),
+  /^WAWebSocketModel$/
+);

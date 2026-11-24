@@ -20,29 +20,41 @@ import { Socket } from '../../whatsapp';
 import { SOCKET_STATE } from '../../whatsapp/enums/SOCKET_STATE';
 import { isAuthenticated } from '..';
 
-loader.onInjected(registerRequireAuthEvent);
+let registered = false;
 
-function registerRequireAuthEvent() {
+loader.onInjected(registerSocketEvents);
+internalEv.once('conn.main_loaded', () => {
+  if (!registered) setTimeout(registerSocketEvents, 0);
+});
+
+function registerSocketEvents() {
+  if (registered) return;
+  const socket = Socket;
+  if (!socket) return;
+  registered = true;
+
   let fired = false;
-  const trigger = async () => {
+  const reportAuthRequired = async () => {
     if (isAuthenticated()) {
       fired = false;
-      return;
-    }
-
-    if (fired) {
-      return;
-    }
-
-    if (
-      Socket.state === SOCKET_STATE.UNPAIRED ||
-      Socket.state === SOCKET_STATE.UNPAIRED_IDLE
+    } else if (
+      !fired &&
+      (socket.state === SOCKET_STATE.UNPAIRED ||
+        socket.state === SOCKET_STATE.UNPAIRED_IDLE)
     ) {
       fired = true;
       internalEv.emit('conn.require_auth');
     }
   };
-
-  trigger();
-  Socket.on('change:state', trigger);
+  const reportIdle = async () => {
+    if (socket.state === SOCKET_STATE.UNPAIRED_IDLE) {
+      internalEv.emit('conn.qrcode_idle');
+    }
+  };
+  const report = () => {
+    void reportIdle();
+    void reportAuthRequired();
+  };
+  socket.on('change:state', report);
+  report();
 }

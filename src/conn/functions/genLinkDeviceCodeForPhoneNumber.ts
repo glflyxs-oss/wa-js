@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { prepareDeviceName } from '../../deviceName';
 import { WPPError } from '../../util';
 import { functions } from '../../whatsapp';
 import { isAuthenticated } from '.';
@@ -49,6 +50,7 @@ export async function genLinkDeviceCodeForPhoneNumber(
     );
   }
 
+  prepareDeviceName();
   await functions.initializeAltDeviceLinking();
   return await functions.genLinkDeviceCodeForPhoneNumber(
     phone,

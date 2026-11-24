@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { prepareDeviceName } from '../../deviceName';
 import { internalEv } from '../../eventEmitter';
 import { Cmd, Socket } from '../../whatsapp';
 import { AuthCode } from '..';
@@ -35,6 +36,7 @@ export async function refreshQR(): Promise<AuthCode | null> {
     return null;
   }
 
+  prepareDeviceName();
   if (isMultiDevice()) {
     Cmd.refreshQR();
   } else {

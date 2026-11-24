@@ -75,8 +75,12 @@ function streamRegistration() {
     errors,
     timers,
     register: callbacks[1],
-    provideStream(mode = 'QR') {
-      stream = Object.assign(new EventEmitter2(), { mode, info: 'NORMAL' });
+    provideStream(mode = 'QR', needsUpdate = false) {
+      stream = Object.assign(new EventEmitter2(), {
+        mode,
+        info: 'NORMAL',
+        needsUpdate,
+      });
       return stream;
     },
     advance(duration: number) {
@@ -161,4 +165,30 @@ test('does not retry registration when a current-state listener throws', () => {
   expect(stream.listenerCount('change:mode')).toBe(1);
   expect(stream.listenerCount('change:info')).toBe(1);
   expect(api.timers.size).toBe(0);
+});
+
+test('reports update changes after a late Stream is registered', () => {
+  const api = streamRegistration();
+  let updates = 0;
+  api.internalEv.on('conn.needs_update', () => updates++);
+  api.register();
+  const stream = api.provideStream();
+  api.advance(1000);
+  api.register();
+  expect(updates).toBe(0);
+  expect(stream.listenerCount('change:needsUpdate')).toBe(1);
+  stream.emit('change:needsUpdate');
+  expect(updates).toBe(1);
+});
+
+test('reports a Stream that already requires an update once', () => {
+  const api = streamRegistration();
+  const stream = api.provideStream('MAIN', true);
+  let updates = 0;
+  api.internalEv.on('conn.needs_update', () => updates++);
+  api.register();
+  api.register();
+  expect(updates).toBe(1);
+  expect(stream.listenerCount('change:needsUpdate')).toBe(0);
+  expect(stream.listenerCount('change:mode')).toBe(1);
 });

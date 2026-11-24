@@ -15,23 +15,48 @@
  */
 
 import { config } from './config';
+import { internalEv } from './eventEmitter';
 import * as loader from './loader';
 
-// Update deviceName connected
+let pending = false;
+
 loader.onInjected(() => {
-  if (!config.deviceName) {
+  if (!config.deviceName) return;
+
+  // New login documents expose separate browser APIs and may not have
+  // the legacy browser object until the main interface loads.
+  if (
+    loader.isMetaLoginPage() &&
+    loader.moduleRequire('WAWebBrowserInfo') &&
+    loader.moduleRequire('WAWebBrowserApi')
+  ) {
+    pending = true;
+    internalEv.once('conn.main_loaded', () => setTimeout(prepareDeviceName, 0));
     return;
   }
-
-  const m = loader.search((m) => m.default.info && m.default.hardRefresh);
-  if (m) {
-    const info = m.default.info();
-
-    info.os = config.deviceName;
-    info.version = undefined;
-    info.name = undefined;
-    info.ua = undefined;
-
-    m.default.info = () => info;
-  }
+  applyDeviceName();
 });
+
+export function prepareDeviceName(): void {
+  if (!pending) return;
+  pending = false;
+  try {
+    applyDeviceName();
+  } catch {
+    // The optional display name must not prevent a pairing request.
+  }
+}
+
+function applyDeviceName(): void {
+  const module = loader.search(
+    (m) => m?.default?.info && m.default.hardRefresh
+  );
+  if (!module) return;
+
+  const info = module.default.info();
+  info.os = config.deviceName;
+  info.version = undefined;
+  info.name = undefined;
+  info.ua = undefined;
+  module.default.info = () => info;
+}

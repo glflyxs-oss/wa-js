@@ -75,7 +75,12 @@ function metaLoaderFixture() {
           case 'debug':
             return () => () => {};
           case '../eventEmitter':
-            return { internalEv: { waitFor: () => new Promise(() => {}) } };
+            return {
+              internalEv: {
+                once: () => {},
+                waitFor: () => new Promise(() => {}),
+              },
+            };
           case './blacklist':
             return { isMetaModuleBlacklisted };
           case './lazyModules':

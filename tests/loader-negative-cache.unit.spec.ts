@@ -26,6 +26,7 @@ function loaderFixture() {
   let now = 0;
   let resolutions = 0;
   const exports: any = {};
+  const location = { pathname: '/login/' };
   runInNewContext(
     transpileModule(
       readFileSync(path.join(__dirname, '../src/loader/index.ts'), 'utf8'),
@@ -35,8 +36,9 @@ function loaderFixture() {
     ).outputText,
     {
       exports,
-      self: { require: () => null },
+      self: { require: () => ({ modulesMap: registrations }) },
       window: {},
+      location,
       Date: { now: () => now },
       setTimeout: () => 0,
       clearTimeout: () => {},
@@ -64,6 +66,7 @@ function loaderFixture() {
     loader: exports,
     modules,
     registrations,
+    location,
     advance: (ms: number) => {
       now += ms;
     },
@@ -128,4 +131,21 @@ test('positive results remain cached', () => {
   f.advance(10000);
   expect(f.loader.searchId(predicate)).toBe('WAWebChatCollection');
   expect(f.resolutions()).toBe(before);
+});
+
+test('only postpones a registered but unresolved native binding on the Meta login page', () => {
+  const f = loaderFixture();
+  expect(f.loader.isPendingLoginModule('WAWebSocketModel')).toBe(false);
+  f.registrations.WAWebSocketModel = () => {};
+  expect(f.loader.isPendingLoginModule('WAWebSocketModel')).toBe(true);
+  expect(f.resolutions()).toBe(1);
+  f.location.pathname = '/';
+  expect(f.loader.isPendingLoginModule('WAWebSocketModel')).toBe(false);
+  expect(f.resolutions()).toBe(1);
+  f.location.pathname = '/login/';
+  f.modules.WAWebSocketModel = { Socket: {} };
+  expect(f.loader.isPendingLoginModule('WAWebSocketModel')).toBe(false);
+  f.modules.WAWebSocketModel = null;
+  f.loader.loaderType = 'webpack';
+  expect(f.loader.isPendingLoginModule('WAWebSocketModel')).toBe(false);
 });

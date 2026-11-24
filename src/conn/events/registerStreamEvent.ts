@@ -58,8 +58,19 @@ function register() {
     internalEv.emit('conn.stream_info_changed', info);
   });
 
-  // Install both listeners before dispatching the current state. A listener
+  const triggerNeedsUpdate = () => {
+    internalEv.emit('conn.needs_update');
+  };
+  const needsUpdate = stream.needsUpdate;
+  if (!needsUpdate) {
+    stream.on('change:needsUpdate', triggerNeedsUpdate);
+  }
+
+  // Install the listeners before dispatching the current state. A listener
   // exception must not leave the native hooks missing or trigger duplicates.
+  if (needsUpdate) {
+    triggerNeedsUpdate();
+  }
   if (stream.mode) {
     internalEv.emit('conn.stream_mode_changed', stream.mode);
   }

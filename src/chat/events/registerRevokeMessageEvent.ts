@@ -19,19 +19,28 @@ import * as loader from '../../loader';
 import { MsgStore, Wid } from '../../whatsapp';
 import { RawMessage } from '..';
 
+let registered = false;
+
 loader.onInjected(() => registerRevokeMessageEvent());
+internalEv.once('conn.main_loaded', () => {
+  if (!registered) setTimeout(registerRevokeMessageEvent, 0);
+});
 
 function registerRevokeMessageEvent() {
+  if (registered) return;
   /**
    * processMultipleMessages receive all msgs events before the screen processing,
    * so for some events, like revoke, is called here and not in MsgStore,
    * because the message is not in MsgStore
    */
-  const processMultipleMessages = MsgStore.processMultipleMessages;
+  const store = MsgStore;
+  const processMultipleMessages = store?.processMultipleMessages;
+  if (typeof processMultipleMessages !== 'function') return;
+  registered = true;
 
   const revokeTypes = ['revoke', 'sender_revoke', 'admin_revoke'];
 
-  MsgStore.processMultipleMessages = (
+  store.processMultipleMessages = (
     chatId: Wid,
     msgs: RawMessage[],
     ...args: any[]
@@ -59,7 +68,7 @@ function registerRevokeMessageEvent() {
 
       // Call the original method
       processMultipleMessages
-        .call(MsgStore, chatId, msgs, ...args)
+        .call(store, chatId, msgs, ...args)
         .then(resolve, reject);
     });
   };

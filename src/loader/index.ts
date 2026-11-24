@@ -92,6 +92,30 @@ export const fallbackModules: { [key: string]: any } = {};
 
 const waitMainInit = internalEv.waitFor('conn.main_init');
 const waitMainReady = internalEv.waitFor('conn.main_ready');
+let mainLoaded = false;
+
+export function isMetaLoginPage(): boolean {
+  return (
+    loaderType === 'meta' &&
+    !mainLoaded &&
+    typeof location !== 'undefined' &&
+    /^\/login\/?$/.test(location.pathname)
+  );
+}
+
+// The logged-out page can declare the native ID before it can supply
+// its exports. Preserve the broad compatibility scan on other pages.
+export function isPendingLoginModule(moduleId: string): boolean {
+  if (!isMetaLoginPage()) return false;
+  try {
+    return (
+      Object.prototype.hasOwnProperty.call(__debug().modulesMap, moduleId) &&
+      moduleRequire(moduleId) == null
+    );
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Cached snapshot of the filtered Meta modulesMap.
@@ -253,6 +277,9 @@ function setupMetaLoaderWatcher(global: any): void {
 async function runMetaLoader(global: any): Promise<void> {
   if (loaderType !== 'unknown') return;
   loaderType = 'meta';
+  internalEv.once('conn.main_loaded', () => {
+    mainLoaded = true;
+  });
 
   // A wrap to work like webpack
   moduleRequire = function (id: string) {
