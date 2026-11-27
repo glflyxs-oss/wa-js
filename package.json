@@ -1,6 +1,6 @@
 {
   "name": "@wppconnect/wa-js",
-  "version": "4.8.2",
+  "version": "4.8.5",
   "description": "WPPConnect/WA-JS is an open-source project with the aim of exporting functions from WhatsApp Web",
   "license": "Apache-2.0",
   "author": {
@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/wppconnect-team/wa-js"
+    "url": "git+https://github.com/wppconnect-team/wa-js.git"
   },
   "exports": {
     ".": {

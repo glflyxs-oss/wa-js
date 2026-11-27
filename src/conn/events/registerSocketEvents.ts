@@ -46,15 +46,6 @@ function registerSocketEvents() {
       internalEv.emit('conn.require_auth');
     }
   };
-  const reportIdle = async () => {
-    if (socket.state === SOCKET_STATE.UNPAIRED_IDLE) {
-      internalEv.emit('conn.qrcode_idle');
-    }
-  };
-  const report = () => {
-    void reportIdle();
-    void reportAuthRequired();
-  };
-  socket.on('change:state', report);
-  report();
+  socket.on('change:state', reportAuthRequired);
+  void reportAuthRequired();
 }

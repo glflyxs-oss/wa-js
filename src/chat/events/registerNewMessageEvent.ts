@@ -22,7 +22,7 @@ import { getQuotedMsgKey } from '../functions/getQuotedMsgKey';
 
 let registered = false;
 
-loader.onInjected(() => register());
+loader.onLoggedIn(register);
 internalEv.once('conn.main_loaded', () => {
   if (!registered) setTimeout(register, 0);
 });

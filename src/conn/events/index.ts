@@ -23,5 +23,7 @@ import './registerMainInit';
 import './registerMainLoadedEvent';
 import './registerMainReadyEvent';
 import './registerOnlineEvent';
+import './registerQRCodeChangeEvent';
+import './registerQRCodeIdleEvent';
 import './registerSocketEvents';
 import './registerStreamEvent';

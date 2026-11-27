@@ -13,7 +13,16 @@ module.exports = (env, argv) => {
       rules: [
         {
           test: /\.tsx?$/,
-          use: 'ts-loader',
+          // Win SMS 仅编译入口依赖，注入脚本无需类型声明文件。
+          use: isWinSms
+            ? {
+                loader: 'ts-loader',
+                options: {
+                  onlyCompileBundledFiles: true,
+                  compilerOptions: { declaration: false },
+                },
+              }
+            : 'ts-loader',
           exclude: /node_modules/,
         },
       ],
@@ -27,6 +36,8 @@ module.exports = (env, argv) => {
     output: {
       filename: isWinSms ? 'wppconnect-wa-win-sms.js' : 'wppconnect-wa.js',
       path: path.resolve(__dirname, 'dist'),
+      // Win SMS 从本地注入单个脚本，异步模块也必须打进同一个包。
+      ...(isWinSms ? { asyncChunks: false } : {}),
       library: {
         name: 'WPP',
         type: 'global',

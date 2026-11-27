@@ -33,7 +33,7 @@ function contactPatchFixture() {
   let contactModel: typeof Contact | undefined;
   let helperReads = 0;
   const events = new EventEmitter2();
-  const injected: Array<() => void> = [];
+  const loggedIn: Array<() => void> = [];
   const scheduled: Array<() => void> = [];
   const source = readFileSync(
     path.join(__dirname, '../src/contact/patch.ts'),
@@ -51,7 +51,7 @@ function contactPatchFixture() {
         if (name === '../eventEmitter') return { internalEv: events };
         if (name === '../loader') {
           return {
-            onInjected: (callback: () => void) => injected.push(callback),
+            onLoggedIn: (callback: () => void) => loggedIn.push(callback),
           };
         }
         if (name === '../whatsapp') {
@@ -77,7 +77,7 @@ function contactPatchFixture() {
     arrive: () => {
       contactModel = Contact;
     },
-    inject: () => injected[0](),
+    logIn: () => loggedIn[0](),
     loadMain: () => events.emit('conn.main_loaded'),
     runScheduled: () => scheduled.splice(0).forEach((callback) => callback()),
     reads: () => helperReads,
@@ -87,7 +87,7 @@ function contactPatchFixture() {
 
 test('leaves contact helpers untouched until the missing model is loaded', () => {
   const fixture = contactPatchFixture();
-  fixture.inject();
+  fixture.logIn();
   expect(fixture.reads()).toBe(0);
   expect(fixture.contact().isMyContact).toBeUndefined();
 
@@ -102,10 +102,10 @@ test('leaves contact helpers untouched until the missing model is loaded', () =>
   expect(fixture.reads()).toBe(1);
 });
 
-test('patches before main-loaded when the model is already available', () => {
+test('patches on login when the model is already available', () => {
   const fixture = contactPatchFixture();
   fixture.arrive();
-  fixture.inject();
+  fixture.logIn();
   expect(fixture.contact().isMyContact).toBe(true);
 
   fixture.loadMain();

@@ -49,16 +49,19 @@ function fixture() {
   const ev = new EventEmitter2();
   const injected: Array<() => void> = [];
   const fullReady: Array<() => void> = [];
+  const loggedIn: Array<() => void> = [];
   const scheduled: Array<() => void> = [];
   const loader = {
     onInjected: (callback: () => void) => injected.push(callback),
     onFullReady: (callback: () => void) => fullReady.push(callback),
+    onLoggedIn: (callback: () => void) => loggedIn.push(callback),
   };
   return {
     ev,
     loader,
     injected,
     fullReady,
+    loggedIn,
     scheduled,
     flush: () => scheduled.splice(0).forEach((callback) => callback()),
   };
@@ -117,10 +120,9 @@ test('a late Socket forwards authorization after logout without duplicate listen
   h.flush();
   const events: string[] = [];
   h.ev.on('conn.logout', () => events.push('logout'));
-  h.ev.on('conn.qrcode_idle', () => events.push('idle'));
   h.ev.on('conn.require_auth', () => events.push('auth'));
   expect(await api.logout()).toBe(true);
-  expect(events).toEqual(['logout', 'idle', 'auth']);
+  expect(events).toEqual(['logout', 'auth']);
   expect(socket.listenerCount('change:state')).toBe(1);
 });
 
@@ -177,6 +179,8 @@ test('late MsgStore binds messages, revocations, and receipts once', async () =>
   }
   expect(() => h.injected.forEach((callback) => callback())).not.toThrow();
   expect(() => h.fullReady.forEach((callback) => callback())).not.toThrow();
+  expect(h.loggedIn).toHaveLength(2);
+  expect(() => h.loggedIn.forEach((callback) => callback())).not.toThrow();
   store = Object.assign(new EventEmitter2(), {
     async processMultipleMessages(this: unknown) {
       expect(this).toBe(store);

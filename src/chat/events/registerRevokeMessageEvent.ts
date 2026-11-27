@@ -21,7 +21,7 @@ import { RawMessage } from '..';
 
 let registered = false;
 
-loader.onInjected(() => registerRevokeMessageEvent());
+loader.onLoggedIn(registerRevokeMessageEvent);
 internalEv.once('conn.main_loaded', () => {
   if (!registered) setTimeout(registerRevokeMessageEvent, 0);
 });

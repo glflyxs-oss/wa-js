@@ -20,7 +20,7 @@ import { ContactModel, functions } from '../whatsapp';
 
 let patched = false;
 
-loader.onInjected(applyPatch);
+loader.onLoggedIn(applyPatch);
 internalEv.once('conn.main_loaded', () => {
   if (!patched) setTimeout(applyPatch, 0);
 });
