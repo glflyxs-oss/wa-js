@@ -35,8 +35,8 @@ const otherTracker = config.googleAnalyticsId
   ? new Tracker(config.googleAnalyticsId)
   : null;
 
-internalEv.on('loader.injected', () => {
-  const authenticated = conn.isAuthenticated();
+// 可选统计的异常不能中断同一事件后续的加载器监听。
+internalEv.on('loader.injected', async () => {
   const method = conn.isMultiDevice() ? 'multidevice' : 'legacy';
 
   // Add version info
@@ -59,7 +59,13 @@ internalEv.on('loader.injected', () => {
   });
 
   if (otherTracker && !config.disableGoogleAnalytics) {
-    mainTracker.trackEvent('page_view', { authenticated, method });
+    const pageView: { method: string; authenticated?: boolean } = { method };
+    try {
+      pageView.authenticated = conn.isAuthenticated();
+    } catch {
+      // 登录页有时尚未注册认证模块，此时不报告认证状态。
+    }
+    mainTracker.trackEvent('page_view', pageView);
 
     otherTracker.documentTitle = titleParts.join('-');
 
@@ -81,7 +87,7 @@ internalEv.on('loader.injected', () => {
       }
     }
 
-    otherTracker.trackEvent('page_view', { authenticated, method });
+    otherTracker.trackEvent('page_view', pageView);
   }
 
   internalEv.on('config.update', (evt) => {

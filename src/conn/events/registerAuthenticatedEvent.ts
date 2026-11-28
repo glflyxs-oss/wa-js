@@ -23,10 +23,19 @@ loader.onInjected(register);
 
 function register() {
   let isAuth: boolean;
+  const notifyAuthenticated = () => {
+    internalEv.emit('conn.authenticated');
+    loader.setLoggedIn();
+  };
   try {
     isAuth = isAuthenticated();
   } catch (error) {
-    // Unknown state: load everything rather than lose the logged-in events
+    // 登录页可能尚未发布认证模块，由真正的主界面事件唤醒会话模块。
+    if (loader.isMetaLoginPage()) {
+      internalEv.once('conn.main_loaded', notifyAuthenticated);
+      return;
+    }
+    // Unknown state outside the login page: preserve the compatibility fallback.
     loader.setLoggedIn();
     throw error;
   }
@@ -39,8 +48,7 @@ function register() {
 
   const trigger = async () => {
     if (!isAuth) {
-      internalEv.emit('conn.authenticated');
-      loader.setLoggedIn();
+      notifyAuthenticated();
       isAuth = false;
     }
   };

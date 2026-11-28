@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
+import { internalEv } from '../eventEmitter';
 import * as loader from '../loader';
 import { ChatModel, functions } from '../whatsapp';
-import { wrapModuleFunction } from '../whatsapp/exportModule';
+import { _moduleIdMap, wrapModuleFunction } from '../whatsapp/exportModule';
 import {
   createChatRecord,
   getABPropConfigValue,
@@ -27,8 +28,21 @@ import {
 import { guardLegacyLidMigration } from '../whatsapp/legacyLidMigration';
 import { forceMediaUploadMainThread } from './functions/forceMediaUploadMainThread';
 
-loader.onFullReady(applyPatch, 1000);
-loader.onFullReady(applyPatchModel);
+function onChatFullReady(callback: () => void, delay = 0): void {
+  let scheduled = false;
+  loader.onFullReady(() => {
+    if (scheduled) return;
+    scheduled = true;
+    if (loader.isMetaLoginPage()) {
+      internalEv.once('conn.main_loaded', () => setTimeout(callback, delay));
+    } else {
+      callback();
+    }
+  }, delay);
+}
+
+onChatFullReady(applyPatch, 1000);
+onChatFullReady(applyPatchModel);
 
 function applyPatch() {
   guardLegacyLidMigration();
@@ -126,28 +140,48 @@ function applyPatch() {
 }
 
 function applyPatchModel() {
+  const prototype = ChatModel?.prototype;
+  if (!prototype) return;
+
   const funcs: {
     [key: string]: (...args: any[]) => any;
   } = {
-    shouldAppearInList: functions.getShouldAppearInList,
+    get shouldAppearInList() {
+      return functions.getShouldAppearInList;
+    },
     isUser: (chat: ChatModel) => chat.id.isUser(),
     isPSA: (chat: ChatModel) => chat.id.isPSA(),
     isGroup: (chat: ChatModel) => chat.id.isGroup(),
     isNewsletter: (chat: ChatModel) => chat.id.isNewsletter(),
-    previewMessage: functions.getPreviewMessage,
-    showChangeNumberNotification: functions.getShowChangeNumberNotification,
-    hasUnread: functions.getHasUnread,
+    get previewMessage() {
+      return functions.getPreviewMessage;
+    },
+    get showChangeNumberNotification() {
+      return functions.getShowChangeNumberNotification;
+    },
+    get hasUnread() {
+      return functions.getHasUnread;
+    },
   };
 
   for (const attr in funcs) {
+    // 保留现有属性，检查时不在原型对象上执行 getter。
+    if (attr in prototype) continue;
     const func = funcs[attr];
-    if (typeof (ChatModel.prototype as any)[attr] === 'undefined') {
-      Object.defineProperty(ChatModel.prototype, attr, {
-        get: function () {
-          return func(this);
-        },
-        configurable: true,
-      });
+    if (typeof func !== 'function') continue;
+    const moduleId = _moduleIdMap.get(func);
+    // 旧版兼容函数本身就读取 chat[attr]，不能用它实现同名属性。
+    if (
+      moduleId === 'fallback_getShouldAppearInList' ||
+      moduleId === 'fallback_getHasUnread'
+    ) {
+      continue;
     }
+    Object.defineProperty(prototype, attr, {
+      get: function () {
+        return func(this);
+      },
+      configurable: true,
+    });
   }
 }

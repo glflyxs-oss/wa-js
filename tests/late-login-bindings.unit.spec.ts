@@ -24,7 +24,8 @@ import { runInNewContext } from 'vm';
 function loadForkSource(
   file: string,
   dependencies: Record<string, unknown>,
-  scheduled: Array<() => void>
+  scheduled: Array<() => void>,
+  globals: Record<string, unknown> = {}
 ) {
   const exports = {};
   const source = readFileSync(path.join(__dirname, '../src', file), 'utf8');
@@ -33,6 +34,7 @@ function loadForkSource(
       compilerOptions: { module: ModuleKind.CommonJS },
     }).outputText,
     {
+      ...globals,
       exports,
       queueMicrotask,
       setTimeout: (callback: () => void) => scheduled.push(callback),
@@ -45,13 +47,14 @@ function loadForkSource(
   return exports;
 }
 
-function fixture() {
+function fixture(isMetaLoginPage: () => boolean = () => false) {
   const ev = new EventEmitter2();
   const injected: Array<() => void> = [];
   const fullReady: Array<() => void> = [];
   const loggedIn: Array<() => void> = [];
   const scheduled: Array<() => void> = [];
   const loader = {
+    isMetaLoginPage,
     onInjected: (callback: () => void) => injected.push(callback),
     onFullReady: (callback: () => void) => fullReady.push(callback),
     onLoggedIn: (callback: () => void) => loggedIn.push(callback),
@@ -65,6 +68,135 @@ function fixture() {
     scheduled,
     flush: () => scheduled.splice(0).forEach((callback) => callback()),
   };
+}
+
+test('optional analytics cannot stop the native main-init listener', async () => {
+  const ev = new EventEmitter2();
+  const timers: Array<() => void> = [];
+  const window = { Debug: { VERSION: '' } };
+  const trackerEvents: Array<Record<string, unknown>> = [];
+  class Tracker {
+    setUserProperty() {}
+    trackEvent(_event: string, data: Record<string, unknown>) {
+      trackerEvents.push(data);
+    }
+  }
+  loadForkSource(
+    'gtag/index.ts',
+    {
+      '../config': { config: { googleAnalyticsId: 'offline' } },
+      '../conn': {
+        isAuthenticated() {
+          throw new Error('authentication module pending');
+        },
+        isMultiDevice: () => true,
+      },
+      '../eventEmitter': { internalEv: ev },
+      './Tracker': { Tracker },
+    },
+    [],
+    { __VERSION__: 'test', window }
+  );
+  const init = loadForkSource('conn/functions/isMainInit.ts', {}, [], {
+    window,
+  });
+  loadForkSource(
+    'conn/events/registerMainInit.ts',
+    {
+      '../../eventEmitter': { internalEv: ev },
+      '../../loader': {
+        onInjected: (fn: () => void) => ev.on('loader.injected', fn),
+      },
+      '../functions': init,
+    },
+    [],
+    {
+      setInterval: (fn: () => void) => timers.push(fn),
+      clearInterval: () => {},
+    }
+  );
+  const main = ev.waitFor('conn.main_init', 1000);
+  await ev.emitAsync('loader.injected');
+  expect(timers).toHaveLength(1);
+  window.Debug.VERSION = 'offline';
+  timers[0]();
+  await main;
+  expect(trackerEvents).toEqual([
+    { method: 'multidevice' },
+    { method: 'multidevice' },
+  ]);
+});
+
+for (const mainFirst of [false, true]) {
+  test(
+    'chat patches and acknowledgements bind once after login, main first: ' +
+      mainFirst,
+    () => {
+      let login = true;
+      const h = fixture(() => login);
+      let patchRuns = 0;
+      let storeReads = 0;
+      class ChatModel {}
+      const store = new EventEmitter2();
+      const wa = {
+        ChatModel,
+        functions: { getPreviewMessage: () => 'native preview' },
+        get MsgStore() {
+          storeReads++;
+          return store;
+        },
+      };
+      const wrap = { wrapModuleFunction: () => {}, _moduleIdMap: new Map() };
+      loadForkSource(
+        'chat/patch.ts',
+        {
+          '../eventEmitter': { internalEv: h.ev },
+          '../loader': h.loader,
+          '../whatsapp': wa,
+          '../whatsapp/exportModule': wrap,
+          '../whatsapp/functions': {},
+          '../whatsapp/legacyLidMigration': {
+            guardLegacyLidMigration: () => patchRuns++,
+          },
+          './functions/forceMediaUploadMainThread': {},
+        },
+        h.scheduled
+      );
+      loadForkSource(
+        'chat/events/registerAckMessageEvent.ts',
+        {
+          '../../eventEmitter': { internalEv: h.ev },
+          '../../loader': h.loader,
+          '../../whatsapp': wa,
+          '../../whatsapp/exportModule': wrap,
+          '../../whatsapp/functions': {},
+        },
+        h.scheduled
+      );
+      if (!mainFirst) {
+        h.fullReady.forEach((fn) => fn());
+        h.fullReady.forEach((fn) => fn());
+        expect(patchRuns).toBe(0);
+        expect(storeReads).toBe(0);
+        expect(
+          Object.getOwnPropertyDescriptor(ChatModel.prototype, 'previewMessage')
+        ).toBeUndefined();
+      }
+      login = false;
+      h.ev.emit('conn.main_loaded');
+      h.flush();
+      h.fullReady.forEach((fn) => fn());
+      h.ev.emit('conn.main_loaded');
+      h.fullReady.forEach((fn) => fn());
+      h.flush();
+      expect(patchRuns).toBe(1);
+      expect(store.listenerCount('change:ack')).toBe(1);
+      expect(storeReads).toBe(1);
+      expect(
+        Object.getOwnPropertyDescriptor(ChatModel.prototype, 'previewMessage')
+      ).toBeDefined();
+    }
+  );
 }
 
 test('a late Socket forwards authorization after logout without duplicate listeners', async () => {

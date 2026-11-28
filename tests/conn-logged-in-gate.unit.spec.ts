@@ -28,7 +28,7 @@ function transpile(file: string) {
   ).outputText;
 }
 
-function authenticatedEvent(isAuthenticated: () => boolean) {
+function authenticatedEvent(isAuthenticated: () => boolean, metaLogin = false) {
   const callbacks: Array<() => void> = [];
   const internalEv = new EventEmitter2();
   const cmd = Object.assign(new EventEmitter2(), { isMainLoaded: false });
@@ -45,6 +45,7 @@ function authenticatedEvent(isAuthenticated: () => boolean) {
         return {
           onInjected: (callback: () => void) => callbacks.push(callback),
           setLoggedIn: () => loggedIn++,
+          isMetaLoginPage: () => metaLogin,
         };
       }
       throw new Error(`Unexpected dependency: ${id}`);
@@ -54,6 +55,7 @@ function authenticatedEvent(isAuthenticated: () => boolean) {
     inject: () => callbacks[0](),
     cmd,
     emitted,
+    internalEv,
     loggedIn: () => loggedIn,
   };
 }
@@ -82,6 +84,21 @@ test('an unknown session state still loads the logged-in modules', () => {
   });
   expect(() => f.inject()).toThrow('isLoggedIn not found');
   expect(f.loggedIn()).toBe(1);
+});
+
+test('missing authentication on Meta login waits for the actual main screen', () => {
+  const f = authenticatedEvent(() => {
+    throw new Error('isLoggedIn not found');
+  }, true);
+  expect(() => f.inject()).not.toThrow();
+  f.internalEv.emit('conn.main_ready');
+  expect(f.loggedIn()).toBe(0);
+  f.internalEv.emit('conn.main_loaded');
+  f.internalEv.emit('conn.main_loaded');
+  expect(f.loggedIn()).toBe(1);
+  expect(
+    f.emitted.filter((name) => name === 'conn.authenticated')
+  ).toHaveLength(1);
 });
 
 function loaderFixture() {

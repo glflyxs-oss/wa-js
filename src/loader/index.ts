@@ -120,12 +120,23 @@ const waitMainReady = internalEv.waitFor('conn.main_ready');
 let mainLoaded = false;
 
 export function isMetaLoginPage(): boolean {
-  return (
-    loaderType === 'meta' &&
-    !mainLoaded &&
-    typeof location !== 'undefined' &&
-    /^\/login\/?$/.test(location.pathname)
+  if (loaderType !== 'meta' || mainLoaded || typeof location === 'undefined') {
+    return false;
+  }
+  if (/^\/login\/?$/.test(location.pathname)) return true;
+  // 根路径也可展示登录页，只识别主站已渲染的原生配对画布，不读取配对内容。
+  if (
+    isLoggedIn ||
+    location.origin !== 'https://web.whatsapp.com' ||
+    location.pathname !== '/' ||
+    typeof document === 'undefined'
+  ) {
+    return false;
+  }
+  const qr = document.querySelector<HTMLCanvasElement>(
+    '[data-ref] canvas, canvas[data-ref]'
   );
+  return !!qr && qr.width > 0 && qr.height > 0;
 }
 
 // The logged-out page can declare the native ID before it can supply
@@ -376,19 +387,12 @@ export function injectLoader(): void {
   setupMetaLoaderWatcher(global);
   /* END: For WhatsApp >= 2.3000.0 */
 
+  if (loaderType !== 'unknown') return;
+
   const chunkName = 'webpackChunkwhatsapp_web_client';
+  const chunk = (global[chunkName] ??= []);
 
-  const chunk = global[chunkName] || [];
-  if (!chunk || chunk?.length === 0) {
-    Object.defineProperty(global, chunkName, chunk);
-  } else {
-    loaderType = 'webpack';
-  }
-
-  const injectFunction = async (__webpack_require__: any) => {
-    loaderType = 'webpack';
-    moduleRequire = __webpack_require__;
-
+  const injectFunction = async () => {
     isInjected = true;
     debug('injected');
     await internalEv.emitAsync('loader.injected').catch(() => null);
@@ -457,9 +461,11 @@ export function injectLoader(): void {
     [id],
     {},
     (__webpack_require__: any) => {
+      // 入队时宿主可能尚未启动，由首先能提供运行时的加载器取得归属。
+      if (loaderType !== 'unknown') return;
+      loaderType = 'webpack';
       moduleRequire = __webpack_require__;
-
-      queueMicrotask(() => injectFunction(__webpack_require__));
+      queueMicrotask(injectFunction);
     },
   ]);
 }

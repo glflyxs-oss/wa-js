@@ -30,6 +30,7 @@ function fixture(native?: Record<string, any>) {
   const searchConditions = new Set<unknown>();
   const cached = new Map<string, any>();
   const loader = {
+    isMetaLoginPage: () => false,
     onFullReady: (callback: () => void) => callbacks.push(callback),
     searchId(predicate: (m: any, id: string) => boolean) {
       searchConditions.add(predicate);
@@ -61,6 +62,7 @@ function fixture(native?: Record<string, any>) {
         },
         require(id: string) {
           if (/loader$/.test(id)) return loader;
+          if (id === '../eventEmitter') return { internalEv: {} };
           if (id === '../loader/blacklist')
             return { IGNORE_FAIL_MODULES: new Set() };
           if (id === 'debug') {

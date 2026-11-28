@@ -35,6 +35,10 @@ internalEv.once('conn.main_loaded', () => {
 
 function registerAckMessageEvent() {
   if (registered) return;
+  if (loader.isMetaLoginPage()) {
+    waitingForStore = true;
+    return;
+  }
   const store = MsgStore;
   if (!store) {
     waitingForStore = true;
