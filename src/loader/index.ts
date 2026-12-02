@@ -120,13 +120,17 @@ const waitMainReady = internalEv.waitFor('conn.main_ready');
 let mainLoaded = false;
 
 export function isMetaLoginPage(): boolean {
-  if (loaderType !== 'meta' || mainLoaded || typeof location === 'undefined') {
+  if (
+    loaderType !== 'meta' ||
+    mainLoaded ||
+    isLoggedIn ||
+    typeof location === 'undefined'
+  ) {
     return false;
   }
   if (/^\/login\/?$/.test(location.pathname)) return true;
   // 根路径也可展示登录页，只识别主站已渲染的原生配对画布，不读取配对内容。
   if (
-    isLoggedIn ||
     location.origin !== 'https://web.whatsapp.com' ||
     location.pathname !== '/' ||
     typeof document === 'undefined'

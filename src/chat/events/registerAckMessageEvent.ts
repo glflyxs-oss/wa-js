@@ -29,6 +29,9 @@ let registered = false;
 let waitingForStore = false;
 
 loader.onFullReady(registerAckMessageEvent);
+loader.onLoggedIn(() => {
+  if (waitingForStore) registerAckMessageEvent();
+});
 internalEv.once('conn.main_loaded', () => {
   if (waitingForStore) setTimeout(registerAckMessageEvent, 0);
 });

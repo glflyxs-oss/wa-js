@@ -127,10 +127,13 @@ test('optional analytics cannot stop the native main-init listener', async () =>
   ]);
 });
 
-for (const mainFirst of [false, true]) {
+for (const scenario of [
+  'main first',
+  'full ready first',
+  'missing main_loaded',
+]) {
   test(
-    'chat patches and acknowledgements bind once after login, main first: ' +
-      mainFirst,
+    'chat patches and acknowledgements bind once after login: ' + scenario,
     () => {
       let login = true;
       const h = fixture(() => login);
@@ -173,7 +176,7 @@ for (const mainFirst of [false, true]) {
         },
         h.scheduled
       );
-      if (!mainFirst) {
+      if (scenario !== 'main first') {
         h.fullReady.forEach((fn) => fn());
         h.fullReady.forEach((fn) => fn());
         expect(patchRuns).toBe(0);
@@ -183,10 +186,11 @@ for (const mainFirst of [false, true]) {
         ).toBeUndefined();
       }
       login = false;
-      h.ev.emit('conn.main_loaded');
+      if (scenario !== 'missing main_loaded') h.ev.emit('conn.main_loaded');
+      h.loggedIn.forEach((fn) => fn());
       h.flush();
       h.fullReady.forEach((fn) => fn());
-      h.ev.emit('conn.main_loaded');
+      if (scenario !== 'missing main_loaded') h.ev.emit('conn.main_loaded');
       h.fullReady.forEach((fn) => fn());
       h.flush();
       expect(patchRuns).toBe(1);
@@ -311,7 +315,7 @@ test('late MsgStore binds messages, revocations, and receipts once', async () =>
   }
   expect(() => h.injected.forEach((callback) => callback())).not.toThrow();
   expect(() => h.fullReady.forEach((callback) => callback())).not.toThrow();
-  expect(h.loggedIn).toHaveLength(2);
+  expect(h.loggedIn).toHaveLength(3);
   expect(() => h.loggedIn.forEach((callback) => callback())).not.toThrow();
   store = Object.assign(new EventEmitter2(), {
     async processMultipleMessages(this: unknown) {

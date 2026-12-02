@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { internalEv } from '../eventEmitter';
 import * as loader from '../loader';
 import { ChatModel, functions } from '../whatsapp';
 import { _moduleIdMap, wrapModuleFunction } from '../whatsapp/exportModule';
@@ -34,7 +33,8 @@ function onChatFullReady(callback: () => void, delay = 0): void {
     if (scheduled) return;
     scheduled = true;
     if (loader.isMetaLoginPage()) {
-      internalEv.once('conn.main_loaded', () => setTimeout(callback, delay));
+      // 缺少原生 main_loaded 时，认证补偿同样可以恢复聊天补丁。
+      loader.onLoggedIn(callback, delay);
     } else {
       callback();
     }

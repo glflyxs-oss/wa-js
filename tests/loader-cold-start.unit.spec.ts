@@ -97,6 +97,8 @@ test('only a rendered native pairing QR marks the logged-out root', () => {
   location.origin = 'https://example.invalid';
   expect(loader.isMetaLoginPage()).toBe(false);
   location.origin = 'https://web.whatsapp.com';
+  location.pathname = '/login';
+  expect(loader.isMetaLoginPage()).toBe(true);
   loader.setLoggedIn();
   expect(loader.isMetaLoginPage()).toBe(false);
 });

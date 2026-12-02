@@ -22,22 +22,17 @@ import { isAuthenticated } from '..';
 loader.onInjected(register);
 
 function register() {
-  let isAuth: boolean;
-  const notifyAuthenticated = () => {
-    internalEv.emit('conn.authenticated');
-    loader.setLoggedIn();
-  };
+  let isAuth = false;
+  let waitingForAuthModule = false;
   try {
     isAuth = isAuthenticated();
   } catch (error) {
-    // 登录页可能尚未发布认证模块，由真正的主界面事件唤醒会话模块。
-    if (loader.isMetaLoginPage()) {
-      internalEv.once('conn.main_loaded', notifyAuthenticated);
-      return;
+    if (!loader.isMetaLoginPage()) {
+      loader.setLoggedIn();
+      throw error;
     }
-    // Unknown state outside the login page: preserve the compatibility fallback.
-    loader.setLoggedIn();
-    throw error;
+    // 冷启动时认证模块可能尚未注册，等待真实登录事件或认证检查成功。
+    waitingForAuthModule = true;
   }
 
   // On the QR screen only the basic modules load; the logged-in ones wait
@@ -46,20 +41,50 @@ function register() {
     loader.setLoggedIn();
   }
 
-  const trigger = async () => {
-    if (!isAuth) {
-      notifyAuthenticated();
-      isAuth = false;
+  let authFallback: ReturnType<typeof setInterval> | undefined;
+
+  const trigger = () => {
+    if (isAuth) return;
+
+    isAuth = true;
+    if (authFallback !== undefined) {
+      clearInterval(authFallback);
+      authFallback = undefined;
+    }
+    try {
+      internalEv.emit('conn.authenticated');
+    } finally {
+      loader.setLoggedIn();
     }
   };
 
-  if (Cmd.isMainLoaded) {
-    trigger();
+  const startFallback = () => {
+    if (isAuth || authFallback !== undefined) return;
+
+    authFallback = setInterval(() => {
+      let authenticated: boolean;
+      try {
+        authenticated = isAuthenticated();
+      } catch {
+        // The native auth binding can be unavailable during the transition.
+        return;
+      }
+      if (authenticated) trigger();
+    }, 1_000);
+  };
+
+  const onLogout = () => {
+    isAuth = false;
+    startFallback();
+  };
+
+  if (waitingForAuthModule) {
+    internalEv.on('conn.main_loaded', trigger);
+    internalEv.on('conn.logout', onLogout);
   } else {
     Cmd.on('main_loaded', trigger);
+    Cmd.on('logout', onLogout);
+    if (Cmd.isMainLoaded) trigger();
   }
-
-  Cmd.on('logout', () => {
-    isAuth = false;
-  });
+  startFallback();
 }
